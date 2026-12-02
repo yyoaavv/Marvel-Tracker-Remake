@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marvel Tracker</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#121212">
+<script>
+  // Apply saved appearance settings before the page paints (prevents a flash of the wrong theme)
+  (function () { try {
+    var s = JSON.parse(localStorage.getItem('marvelTrackerSettings') || 'null');
+    if (!s) s = { mode: localStorage.getItem('marvelTrackerTheme') === 'light' ? 'light' : 'dark' };
+    var r = document.documentElement, m = s.mode || 'dark';
+    if (m === 'system') m = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    if (m === 'light') r.setAttribute('data-theme', 'light');
+    if (s.palette) r.setAttribute('data-palette', s.palette);
+    ['surface', 'density', 'motion', 'banner'].forEach(function (k) { if (s[k]) r.setAttribute('data-' + k, s[k]); });
+    if (localStorage.getItem('marvelTrackerSidebar') === '1') r.classList.add('sb-collapsed');
+  } catch (e) {} })();
+</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Marvel Tracker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+  // Confetti is optional: load it in the background, try a second CDN if the first is blocked
+  (function load(urls) {
+    if (!urls.length) return;
+    var el = document.createElement('script'); el.src = urls[0]; el.async = true;
+    el.onerror = function () { el.remove(); load(urls.slice(1)); };
+    document.head.appendChild(el);
+  })(['https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.6.0/confetti.browser.min.js']);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Mobile top bar (only shown on small screens) -->
+<div class="mobile-bar">
+    <button class="icon-btn" onclick="toggleSidebar()" aria-label="Open menu"><svg class="ic" data-ic="menu"></svg></button>
+    <div class="brand" onclick="brandClick()"><span class="brand-mark"></span>Marvel Tracker</div>
+    <button class="icon-btn" onclick="openSettings()" aria-label="Settings"><svg class="ic" data-ic="gear"></svg></button>
+</div>
+<div class="sb-scrim" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="sb-top">
+        <div class="brand" onclick="brandClick()"><span class="brand-mark"></span><span class="sb-text">Marvel Tracker</span></div>
+        <button class="sb-collapse" onclick="toggleSidebarCollapse()" title="Collapse sidebar" aria-label="Collapse sidebar"><svg class="ic" data-ic="panelLeft"></svg></button>
+    </div>
+    <nav class="sb-nav">
+        <span class="sb-label">Browse</span>
+        <button class="nav-item" id="btn-ways" onclick="leavePage(true); setMode('ways'); closeSidebar()" title="Journeys"><svg class="ic" data-ic="compass"></svg><span class="sb-text">Journeys</span></button>
+        <button class="nav-item" id="btn-movies" onclick="leavePage(true); setMode('movies'); closeSidebar()" title="Movies"><svg class="ic" data-ic="clapper"></svg><span class="sb-text">Movies</span></button>
+        <button class="nav-item" id="btn-shows" onclick="leavePage(true); setMode('shows'); closeSidebar()" title="Shows"><svg class="ic" data-ic="tv"></svg><span class="sb-text">Shows</span></button>
+        <button class="nav-item active" id="btn-mcu" onclick="leavePage(true); setMode('mcu'); closeSidebar()" title="MCU"><svg class="ic" data-ic="film"></svg><span class="sb-text">MCU</span></button>
+        <span class="sb-label">Tools</span>
+        <button class="nav-item" id="settings-btn" onclick="closeSidebar(); openSettings()" title="Settings"><svg class="ic" data-ic="gear"></svg><span class="sb-text">Settings</span></button>
+        <button class="nav-item" id="nav-wheel" onclick="closeSidebar(); openRandomizer()" title="Spin the wheel"><svg class="ic" data-ic="dice"></svg><span class="sb-text">Spin the wheel</span></button>
+        <button class="nav-item" id="nav-data" onclick="closeSidebar(); openData()" title="Data"><svg class="ic" data-ic="activity"></svg><span class="sb-text">Data</span></button>
+        <button class="nav-item" id="nav-ach" onclick="closeSidebar(); openAchievements()" title="Achievements"><svg class="ic" data-ic="trophy"></svg><span class="sb-text">Achievements</span></button>
+        <button class="nav-item" id="nav-wrapped" onclick="closeSidebar(); openWrapped()" title="Wrapped"><svg class="ic" data-ic="sparkles"></svg><span class="sb-text">Wrapped</span></button>
+        <button class="nav-item" id="nav-plan" onclick="closeSidebar(); openPlan()" title="Countdown watch plan"><svg class="ic" data-ic="calendar"></svg><span class="sb-text" id="nav-plan-t">Doomsday plan</span></button>
+            <div class="sb-dev" id="sb-dev" hidden>
+            <span class="sb-label">Developer</span>
+            <button class="nav-item" data-devtab="data" onclick="closeSidebar(); openDev('data')" title="Data tools"><svg class="ic" data-ic="database"></svg><span class="sb-text">Data tools</span></button>
+            <button class="nav-item" data-devtab="time" onclick="closeSidebar(); openDev('time')" title="Time travel"><svg class="ic" data-ic="clock"></svg><span class="sb-text">Time travel</span></button>
+            <button class="nav-item" data-devtab="testing" onclick="closeSidebar(); openDev('testing')" title="Testing"><svg class="ic" data-ic="flask"></svg><span class="sb-text">Testing</span></button>
+            <button class="nav-item" data-devtab="storage" onclick="closeSidebar(); openDev('storage')" title="Storage"><svg class="ic" data-ic="save"></svg><span class="sb-text">Storage</span></button>
+            <button class="nav-item" data-devtab="diag" onclick="closeSidebar(); openDev('diag')" title="Diagnostics"><svg class="ic" data-ic="activity"></svg><span class="sb-text">Diagnostics</span></button>
+            <button class="nav-item" data-devtab="sandbox" onclick="closeSidebar(); openDev('sandbox')" title="Sandbox"><svg class="ic" data-ic="layers"></svg><span class="sb-text">Sandbox</span></button>
+        </div>
+    </nav>
+    <div class="sb-foot">
+        <div class="sb-progress">
+            <div class="sbp-row"><span>Universe progress</span><b id="sb-percent">0%</b></div>
+            <div class="sbp-bar"><div id="sb-fill"></div></div>
+        </div>
+    </div>
+</aside>
+
+<div class="doomsday-countdown" id="doomsday-timer"><span>Doomsday approaches</span><b id="doom-clock">Loading...</b></div>
+
+<section class="hero">
+    <div class="main-progress">
+        <div class="mp-top"><span class="eyebrow" id="progress-eyebrow">Universe progress</span><button type="button" class="ro-link" id="leave-way" style="display:none" onclick="leaveWay()">Leave journey</button></div>
+        <div class="mp-num"><span id="progress-percent">0%</span></div>
+        <div class="progress-bar-container" id="main-progress-container"><div id="main-progress-fill"></div></div>
+        <div class="stats">
+            <div class="stat-row"><span>Titles watched</span><span class="stat-val" id="stat-count">0</span></div>
+            <div class="stat-row"><span>Watch time</span><span class="stat-val" id="stat-time">0d 0h 0m</span></div>
+            <div class="stat-row"><span>Avg. rating</span><span class="stat-val" id="stat-avg">0/10</span></div>
+            <div class="stat-row"><span>Favorite phase</span><span class="stat-val" id="stat-phase">None</span></div>
+        </div>
+    </div>
+    <div class="panel upnext">
+        <span class="eyebrow" id="up-next-label">Up next</span>
+        <div class="up-next-title" id="up-next">Loading...</div>
+        <div class="up-row">
+            <button class="btn-jump" id="btn-jump" onclick="jumpToNext()">Jump to it</button>
+            <button class="btn-random" onclick="openRandomizer()">Spin the wheel</button>
+        </div>
+    </div>
+</section>
+
+<main class="layout">
+    <div class="main-content">
+        <div class="toolbar">
+            <div class="search-row">
+                <input type="search" id="search-input" class="search-input" placeholder="Search for a title..." oninput="applyFilterToDOM()" aria-label="Search titles">
+                <button type="button" class="switch-btn" id="btn-toggle-noncanon" role="switch" aria-checked="false" title="Also show non-canon and animated titles" onclick="toggleNonCanon()"><span class="sw"></span>Non-canon</button>
+            </div>
+            <div class="chips">
+                <button class="filter-btn active" id="btn-filter-all" onclick="setFilter('all')">All <span class="chip-n"></span></button>
+                <button class="filter-btn" id="btn-filter-watched" onclick="setFilter('watched')">Watched <span class="chip-n"></span></button>
+                <button class="filter-btn" id="btn-filter-unwatched" onclick="setFilter('unwatched')">Unwatched <span class="chip-n"></span></button>
+                <button class="filter-btn" id="btn-filter-started" onclick="setFilter('started')">Watching <span class="chip-n"></span></button>
+                <button class="filter-btn" id="btn-filter-doomsday" onclick="setFilter('doomsday')">Doomsday <span class="chip-n"></span></button>
+            </div>
+        </div>
+        <div id="content"></div>
+    </div>
+    <aside class="side">
+        <div class="panel queue-panel">
+            <div class="q-head"><h3>Watch next</h3><button type="button" class="ro-link" id="queue-clear" onclick="queueClear()" style="display:none">Clear</button></div>
+            <ul class="queue-list" id="queue-list"></ul>
+            <p class="queue-empty" id="queue-empty">Pin titles with the bookmark icon on any row and they line up here. Up next follows this list first.</p>
+        </div>
+            </aside>
+</main>
+
+<!-- Sandbox banner (only visible while Sandbox Mode is on) -->
+<div id="sandbox-banner">
+    <span><svg class="ic" data-ic="flask"></svg> SANDBOX MODE: changes are NOT saved to your real data.</span>
+    <button onclick="devSandboxExit()">Exit</button>
+</div>
+
+<!-- Scroll to Top Button -->
+<button id="scrollTopBtn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Go to top"><svg class="ic" data-ic="arrowUp"></svg></button>
+
+<!-- Info Modal -->
+<div id="info-modal" role="dialog" aria-modal="true" class="modal sheet-modal" onclick="closeModal(event, 'info-modal')">
+    <div class="modal-content sheet info-sheet" id="modal-content" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'info-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <div class="modal-img-wrapper" id="modal-img"></div>
+        <div class="modal-details" id="modal-text">Loading...</div>
+    </div>
+</div>
+
+<!-- Settings (a page) -->
+<div id="settings-modal" class="modal page-view">
+    <div class="modal-content settings-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head rand-head"><div><h2>Settings</h2><p>Make the tracker yours. Everything here is saved on this device.</p></div></div>
+
+        <div class="set-col">
+            <section class="set-card">
+                <header class="set-head"><span class="set-ic"><svg class="ic" data-ic="sparkles"></svg></span><div><h3>Appearance</h3><p>Colours and surfaces</p></div></header>
+                <div class="set-group">
+                    <span class="set-label">Mode</span>
+                    <div class="mode-tiles" data-key="mode">
+                        <button type="button" data-val="dark"><span class="mt-prev dark"><i></i><i></i><i></i></span><span class="mt-name"><svg class="ic" data-ic="moon"></svg> Dark</span></button>
+                        <button type="button" data-val="light"><span class="mt-prev light"><i></i><i></i><i></i></span><span class="mt-name"><svg class="ic" data-ic="sun"></svg> Light</span></button>
+                        <button type="button" data-val="system"><span class="mt-prev system"><i></i><i></i><i></i></span><span class="mt-name"><svg class="ic" data-ic="monitor"></svg> System</span></button>
+                    </div>
+                </div>
+                <div class="set-group">
+                    <span class="set-label">Theme</span>
+                    <div class="theme-grid" id="set-palettes" data-key="palette"></div>
+                </div>
+                <div class="set-group">
+                    <span class="set-label">Surfaces</span>
+                    <div class="seg" data-key="surface"><button type="button" data-val="neutral">Neutral</button><button type="button" data-val="tinted">Tinted</button><button type="button" data-val="oled">OLED black</button></div>
+                    <small class="set-hint">Neutral keeps backgrounds grey and uses the theme colour for highlights. Tinted washes everything in it. OLED black is pure black in dark mode.</small>
+                </div>
+            </section>
+        </div>
+
+        <div class="set-col">
+            <section class="set-card">
+                <header class="set-head"><span class="set-ic"><svg class="ic" data-ic="layout"></svg></span><div><h3>Layout and motion</h3><p>How dense and how lively</p></div></header>
+                <div class="set-line"><div class="sl-txt"><b>Density</b><small>Compact fits more titles on screen.</small></div><div class="seg" data-key="density"><button type="button" data-val="comfortable">Comfortable</button><button type="button" data-val="compact">Compact</button></div></div>
+                <div class="set-line"><div class="sl-txt"><b>Animations</b><small>Reduce turns off movement and transitions.</small></div><div class="seg" data-key="motion"><button type="button" data-val="full">Full</button><button type="button" data-val="reduce">Reduced</button></div></div>
+                <div class="set-line"><div class="sl-txt"><b>Confetti</b><small>Celebrate finished phases and wheel picks.</small></div><label class="set-switch" aria-label="Confetti"><input type="checkbox" data-switch="confetti"><i></i></label></div>
+            </section>
+
+            <section class="set-card">
+                <header class="set-head"><span class="set-ic"><svg class="ic" data-ic="compass"></svg></span><div><h3>Behaviour</h3><p>What you see when you open it</p></div></header>
+                <div class="set-group"><span class="set-label">Start on</span><div class="seg" data-key="start"><button type="button" data-val="ways">Journeys</button><button type="button" data-val="movies">Movies</button><button type="button" data-val="shows">Shows</button><button type="button" data-val="mcu">MCU</button></div></div>
+                <div class="set-group"><span class="set-label">Countdown banner</span><div class="seg" data-key="banner"><button type="button" data-val="filter">With Doomsday filter</button><button type="button" data-val="always">Always</button><button type="button" data-val="never">Never</button></div></div>
+                <div class="set-line"><div class="sl-txt"><b>Show non-canon by default</b><small>Animated and legacy titles appear without the switch.</small></div><label class="set-switch" aria-label="Show non-canon by default"><input type="checkbox" data-switch="nonCanon"><i></i></label></div>
+            </section>
+
+            <section class="set-card">
+                <header class="set-head"><span class="set-ic"><svg class="ic" data-ic="download"></svg></span><div><h3>Your data</h3><p>Back up, move or restore your progress</p></div></header>
+                <div class="set-rows">
+                    <button type="button" class="set-row" onclick="exportData()"><span class="sr-ic"><svg class="ic" data-ic="download"></svg></span><span class="sr-txt"><b>Export backup</b><small>Save all your progress to a file.</small></span><svg class="ic sr-go" data-ic="chevronRight"></svg></button>
+                    <label class="set-row"><span class="sr-ic"><svg class="ic" data-ic="upload"></svg></span><span class="sr-txt"><b>Import backup</b><small>Load a backup file you saved before.</small></span><svg class="ic sr-go" data-ic="chevronRight"></svg><input type="file" id="import-file" accept=".json" onchange="importData(event)"></label>
+                    <button type="button" class="set-row" id="undo-row" onclick="undoLastImport()" style="display:none"><span class="sr-ic"><svg class="ic" data-ic="rewind"></svg></span><span class="sr-txt"><b>Undo last import</b><small id="undo-sub">Put back the progress you had before.</small></span><svg class="ic sr-go" data-ic="chevronRight"></svg></button>
+                    <button type="button" class="set-row" onclick="openSendProgress()"><span class="sr-ic"><svg class="ic" data-ic="send"></svg></span><span class="sr-txt"><b>Send progress</b><small>Move to another device with a link.</small></span><svg class="ic sr-go" data-ic="chevronRight"></svg></button>
+                    <button type="button" class="set-row" id="btn-shortcut" onclick="openShortcutHelp()"><span class="sr-ic"><svg class="ic" data-ic="phone"></svg></span><span class="sr-txt"><b>Create shortcut</b><small>Put the tracker on your home screen.</small></span><svg class="ic sr-go" data-ic="chevronRight"></svg></button>
+                </div>
+            </section>
+
+            <section class="set-card">
+                <header class="set-head"><span class="set-ic"><svg class="ic" data-ic="activity"></svg></span><div><h3>About</h3><p>Marvel Tracker</p></div></header>
+                <div class="about-rows" id="set-about"></div>
+                <button type="button" class="ro-link set-reset" onclick="resetSettings()">Reset all settings</button>
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- Watch Date Modal (opened from the calendar button next to the notes button) -->
+<div id="date-modal" role="dialog" aria-modal="true" class="modal sheet-modal" onclick="closeModal(event, 'date-modal')">
+    <div class="modal-content sheet" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'date-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <h2><svg class="ic" data-ic="calendar"></svg> Watch date</h2>
+        <p id="date-title" class="date-title"></p>
+        <div id="watch-date-box"></div>
+        <div class="sheet-actions"><button type="button" class="sheet-primary" onclick="closeModal(null, 'date-modal', true)">Done</button></div>
+    </div>
+</div>
+
+<!-- Send Progress Modal -->
+<div id="send-modal" role="dialog" aria-modal="true" class="modal sheet-modal" onclick="closeModal(event, 'send-modal')">
+    <div class="modal-content sheet" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'send-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <h2><svg class="ic" data-ic="send"></svg> Send Progress</h2>
+        <p>Copy this link, send it to yourself (message, email, notes app) and open it on any other device, phone or computer. It will ask before loading anything.</p>
+        <textarea id="send-link" readonly rows="5" onclick="this.select()"></textarea>
+        <div class="sheet-actions">
+            <button id="btn-copy-link" onclick="copySyncLink()">Copy Link</button>
+            <button id="btn-share-link" onclick="shareSyncLink()" style="display:none;">Share...</button>
+        </div>
+        <p class="sheet-note" id="send-note"></p>
+    </div>
+</div>
+
+<!-- Incoming progress (opened from a Send Progress link) -->
+<div id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-title" class="modal sheet-modal" onclick="closeModal(event, 'sync-modal')">
+    <div class="modal-content sheet" onclick="event.stopPropagation()">
+        <h2 id="sync-title"></h2>
+        <p id="sync-text"></p>
+        <div class="sheet-actions">
+            <button id="btn-sync-load" class="sheet-primary" onclick="acceptIncomingSync()">Load Progress</button>
+            <button id="btn-sync-cancel" onclick="cancelIncomingSync()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Shortcut Modal -->
+<div id="shortcut-modal" role="dialog" aria-modal="true" class="modal sheet-modal" onclick="closeModal(event, 'shortcut-modal')">
+    <div class="modal-content sheet" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'shortcut-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <h2><svg class="ic" data-ic="phone"></svg> Create Shortcut</h2>
+        <div id="shortcut-body"></div>
+    </div>
+</div>
+
+<!-- Randomizer Modal (spinning wheel) -->
+<div id="random-modal" class="modal sheet-modal page-view">
+    <div class="modal-content sheet rand-sheet" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'random-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head rand-head"><div><h2>What should I watch?</h2><p>Set your filters, then spin the wheel.</p></div></div>
+        <div class="rand-layout">
+            <div class="rand-stage">
+                <div class="wheel-wrap">
+                    <div class="wheel-pointer"></div>
+                    <canvas id="wheel"></canvas>
+                    <button type="button" id="wheel-hub" onclick="spinWheel()">SPIN</button>
+                </div>
+                <button type="button" class="ro-link" onclick="randRefresh(true)">Reshuffle titles</button>
+                <div id="rand-result"></div>
+            </div>
+            <div class="rand-opts">
+                <div class="ro-group"><span class="set-label">Format</span><div class="seg" id="rand-format"><button type="button" data-val="all" onclick="randSet('format','all')">Any</button><button type="button" data-val="movie" onclick="randSet('format','movie')">Movies</button><button type="button" data-val="show" onclick="randSet('format','show')">Shows</button></div></div>
+                <div class="ro-group">
+                    <div class="ro-head"><span class="set-label">Phases and universes</span><span><button type="button" class="ro-link" onclick="randPhases(true)">All</button><button type="button" class="ro-link" onclick="randPhases(false)">None</button></span></div>
+                    <div class="ro-chips" id="rand-phases"></div>
+                </div>
+                <div class="ro-group">
+                    <div class="ro-head"><span class="set-label">Max length</span><b id="rand-len-val">Any</b></div>
+                    <input type="range" id="rand-len" min="30" max="255" step="15" value="255" oninput="randLen(this.value)">
+                    <small class="ro-hint">Drag to the end for any length. Shows are compared by episode length.</small>
+                </div>
+                <label class="set-switch"><span>Unwatched only</span><input type="checkbox" id="rand-unwatched" checked onchange="randSet('unwatched', this.checked)"><i></i></label>
+                <label class="set-switch"><span>Doomsday prep only</span><input type="checkbox" id="rand-dd" onchange="randSet('dd', this.checked)"><i></i></label>
+                <div class="ro-group"><span class="set-label">Titles on the wheel</span><div class="seg" id="rand-slices"><button type="button" data-val="6" onclick="randSet('slices',6)">6</button><button type="button" data-val="8" onclick="randSet('slices',8)">8</button><button type="button" data-val="10" onclick="randSet('slices',10)">10</button><button type="button" data-val="12" onclick="randSet('slices',12)">12</button></div></div>
+                <p class="ro-count" id="rand-count"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- A show's page (opened from the Shows tab) -->
+<div id="show-modal" class="modal page-view">
+    <div class="modal-content show-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">Shows</b></span></button></div>
+        <div id="show-detail"></div>
+    </div>
+</div>
+
+<!-- A phase's page (opened from a phase card in the MCU tab) -->
+<div id="phase-modal" class="modal page-view">
+    <div class="modal-content show-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="sd-head" id="pd-head"></div>
+        <div id="pd-items"></div>
+    </div>
+</div>
+
+<!-- A movie franchise's page (opened from the Movies tab) -->
+<div id="franchise-modal" class="modal page-view">
+    <div class="modal-content show-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">Movies</b></span></button></div>
+        <div id="fr-detail"></div>
+    </div>
+</div>
+
+<!-- A journey's page (opened from a card in the Journeys tab) -->
+<div id="way-modal" class="modal page-view">
+    <div class="modal-content show-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">Journeys</b></span></button></div>
+        <div id="way-detail"></div>
+    </div>
+</div>
+
+<!-- Achievements -->
+<div id="ach-modal" class="modal page-view">
+    <div class="modal-content ach-sheet" onclick="event.stopPropagation()">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head"><div><h2>Achievements</h2><p id="ach-sub"></p></div></div>
+        <div class="dt-controls" id="ach-controls"></div>
+        <div class="dt-body" id="ach-body"></div>
+    </div>
+</div>
+
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<!-- Developer tools (a page; unlocked by clicking "Marvel Tracker" 5 times) -->
+<div id="dev-page" class="modal page-view">
+    <div class="modal-content dev-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head"><div><h2><svg class="ic" data-ic="wrench"></svg> Developer tools</h2><p id="dev-sub"></p></div><div class="dt-actions"><button type="button" class="ghost-btn" onclick="devDisable()">Turn off developer mode</button></div></div>
+        <nav class="dt-tabs dev-tabs2" id="dev-tabs"></nav>
+        <div id="dev-body" class="dev-body2"></div>
+    </div>
+</div>
+
+<!-- Time travel banner (developer mode) -->
+<div id="time-banner" style="display:none"><span><svg class="ic" data-ic="clock"></svg> TIME TRAVEL: <b id="time-banner-t"></b></span><button type="button" onclick="devTimeReset()">Real time</button></div>
+
+<!-- Countdown watch plan (a page) -->
+<div id="plan-modal" class="modal page-view">
+    <div class="modal-content plan-sheet">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head"><div><h2 id="plan-title">Doomsday plan</h2><p id="plan-sub"></p></div></div>
+        <div id="plan-body"></div>
+    </div>
+</div>
+
+<!-- Stats card -->
+<div id="card-modal" role="dialog" aria-modal="true" aria-labelledby="card-title" class="modal sheet-modal" onclick="closeModal(event, 'card-modal')">
+    <div class="modal-content sheet card-sheet" onclick="event.stopPropagation()">
+        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal(null, 'card-modal', true)"><svg class="ic" data-ic="x"></svg></button>
+        <h2 id="card-title"><svg class="ic" data-ic="share"></svg> Your stats card</h2>
+        <p>A snapshot of your whole Marvel journey. It always shows your latest numbers.</p>
+        <div class="card-frame"><img id="card-preview" alt="Your Marvel Tracker stats card"></div>
+        <div class="sheet-actions"><button type="button" class="sheet-primary" onclick="shareStatsCard()">Share</button><button type="button" onclick="downloadStatsCard()">Download image</button></div>
+    </div>
+</div>
+
+<!-- Data dashboard -->
+<div id="data-modal" class="modal page-view">
+    <div class="modal-content data-sheet" onclick="event.stopPropagation()">
+        <div class="page-top"><button type="button" class="back-btn" onclick="leavePage()"><svg class="ic" data-ic="arrowLeft"></svg><span>Back to <b class="bb-label">MCU</b></span></button></div>
+        <div class="dt-head">
+            <div><h2>Your data</h2><p id="dt-sub"></p></div>
+            <div class="dt-actions"><button type="button" class="ghost-btn" onclick="openStatsCard()">Stats card</button><button type="button" class="ghost-btn" onclick="dataExportCSV()">Export CSV</button><button type="button" class="icon-btn" onclick="closeModal(null, 'data-modal', true)" aria-label="Close"><svg class="ic" data-ic="x"></svg></button></div>
+        </div>
+        <nav class="dt-tabs" id="dt-tabs"></nav>
+        <div class="dt-controls" id="dt-controls"></div>
+        <div class="dt-body" id="dt-body"></div>
+    </div>
+</div>
+
+<!-- Marvel Wrapped (story-style recap) -->
+<div id="wrapped-overlay" class="wr-overlay">
+    <div class="wr-phone" onpointerdown="WR.paused = true; WR.downAt = Date.now();" onpointerup="WR.paused = false;" onpointercancel="WR.paused = false;" onpointerleave="WR.paused = false;">
+        <div class="wr-bars" id="wr-bars"></div>
+        <button class="wr-back" onclick="closeWrapped()" aria-label="Back"><svg class="ic" data-ic="arrowLeft"></svg><span>Back</span></button>
+        <button class="wr-close" onclick="closeWrapped()" aria-label="Close"><svg class="ic" data-ic="x"></svg></button>
+        <div class="wr-stage" id="wr-stage"></div>
+        <div class="wr-zone l" onclick="wrTap(-1)"></div>
+        <div class="wr-zone r" onclick="wrTap(1)"></div>
+    </div>
+</div>
+
+<!-- Plain scripts, loaded in this order. They share one global scope (no build step needed). -->
+<script src="js/devboot.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/dialogs.js"></script>
+<script src="js/tmdb.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/countdown.js"></script>
+<script src="js/queue.js"></script>
+<script src="js/phases.js"></script>
+<script src="js/shows.js"></script>
+<script src="js/movies.js"></script>
+<script src="js/journeys.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/wheel.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/devtools.js"></script>
+<script src="js/wrapped.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/achievements.js"></script>
+<script src="js/features.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
