@@ -42,7 +42,7 @@ function showStats(s) {
 }
 
 function showCardHTML(s) {
-    return `<button type="button" class="show-card" data-key="${escHtml(s.key)}" style="--sc:${s.color}" onclick="openShow(this.dataset.key)">
+    return `<button type="button" class="show-card" title="${escHtml(s.name)}" data-key="${escHtml(s.key)}" style="--sc:${s.color}" onclick="openShow(this.dataset.key)">
         <span class="sc-poster"><span class="sc-ph">${escHtml(s.name.charAt(0))}</span><img alt="" style="display:none"><span class="sc-tag"></span></span>
         <b class="sc-title">${escHtml(s.name)}</b>
         <span class="sc-meta"></span>

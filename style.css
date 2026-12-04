@@ -1170,3 +1170,15 @@ button.close-btn{background:var(--n-1);border:1px solid var(--line-2)}
 .dt-rank.recent li b{color:var(--text-2);font-weight:500;font-size:.8rem}
 #dt-body .soon-list{max-width:720px}
 @media (max-width:760px){.dt-pair{grid-template-columns:minmax(0,1fr)}}
+
+/* ============ EVEN CARD GRID ============ */
+/* Every card in a row is the same height: titles clamp to two lines (full name on hover),
+   and the progress bar always sits at the bottom of the card. */
+.show-grid{align-items:stretch}
+.show-card{height:100%}
+.sc-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-height:2.5em;font-size:.95rem;line-height:1.25}
+.sc-meta{min-height:1.2em}
+.sc-bar{margin-top:auto}
+.pcd-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;min-height:2.4em}
+.pcd-row{margin-top:auto}
+.phase-card{height:100%}

@@ -85,7 +85,7 @@ function franchiseStats(f) {
 }
 
 function movieCardHTML(f) {
-    return `<button type="button" class="show-card movie-card" data-key="${escHtml(f.key)}" style="--sc:${f.color}" onclick="openFranchise(this.dataset.key)">
+    return `<button type="button" class="show-card movie-card" title="${escHtml(f.name)}" data-key="${escHtml(f.key)}" style="--sc:${f.color}" onclick="openFranchise(this.dataset.key)">
         <span class="sc-poster"><span class="sc-ph">${escHtml(f.name.charAt(0))}</span><img alt="" style="display:none"><span class="sc-tag"></span></span>
         <b class="sc-title">${escHtml(f.name)}</b>
         <span class="sc-meta"></span>
