@@ -1,8 +1,14 @@
 # Marvel Tracker (Remake)
 
+[![Live Demo](https://img.shields.io/badge/Live-Website-e62429?style=for-the-badge)](https://yyoaavv.github.io/Marvel-Tracker-Remake/)
+
 A privacy-first web dashboard for Marvel fans. Track your way through the MCU, Fox's X-Men, Sony's Spider-Man universe and legacy TV shows with no account. Everything is saved in your browser.
 
 This is the rebuilt version of [Marvel-Tracker](https://github.com/yyoaavv/Marvel-Tracker): the code is split into plain script files in `js/`, with a new sidebar layout, themes, settings and tools. See [CHANGES.md](CHANGES.md) for the full list of what changed.
+
+## Live website
+
+**Try the live tracker here:** [https://yyoaavv.github.io/Marvel-Tracker-Remake/](https://yyoaavv.github.io/Marvel-Tracker-Remake/)
 
 ## Features
 
